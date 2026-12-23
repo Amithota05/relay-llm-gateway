@@ -7,7 +7,7 @@ export COMPOSE_PROJECT_NAME=relaytest$$
 unset BOOTSTRAP_KEY DB_PASSWORD PUBLIC_MODEL PRIMARY_KEY FALLBACK_KEY PRIMARY_MODEL FALLBACK_MODEL INPUT_NANO OUTPUT_NANO OTLP_TRACES_URL BALANCED_THRESHOLD PG_DSN REDIS_PORT
 compose() { docker compose --env-file .env.example -f compose.yaml -f compose.test.yaml "$@"; }
 cleanup() {
-  if [ "$?" -ne 0 ]; then compose logs --tail 100 gateway embedding redis || true; fi
+  if [ "$?" -ne 0 ]; then compose ps --all || true; fi
   compose down -v --remove-orphans
 }
 trap cleanup EXIT
@@ -18,6 +18,18 @@ python tests/contract.py
 python tests/regression.py
 python tests/hardening.py --ci
 python tests/cost.py
+# Send synthetic markers to the mock stack. Never print the captured logs.
+export RELAY_LOG_PROBE="relaytest$(python -c 'import secrets; print(secrets.token_hex(12))')"
+PYTHONPATH=tests python - <<'PY'
+import os
+from common import chat
+marker = os.environ["RELAY_LOG_PROBE"]
+if chat("Privacy check " + marker, cc="no-cache").status_code != 200:
+    raise SystemExit("Privacy check request failed")
+if chat("Privacy check", key="sk-test-" + marker).status_code != 401:
+    raise SystemExit("Privacy check expected HTTP 401")
+PY
+
 
 # Collect only aggregate diagnostics on the disposable Compose services.
 # No persistence settings or timing gates are changed.
@@ -57,5 +69,18 @@ if (( chaos != 0 )); then
 fi
 printf 'Benchmark exit: %s. Chaos exit: %s. Zero means passed.\n' "$bench" "$chaos" \
   >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+compose logs --no-color gateway embedding 2>&1 | python -c '
+import os, sys
+needle = os.environ["RELAY_LOG_PROBE"].encode()
+total = 0
+found = False
+for line in sys.stdin.buffer:
+    total += len(line)
+    found |= needle in line
+if not total or found:
+    raise SystemExit("Log privacy check failed or logs unavailable")
+print("PASS synthetic prompt and authorization markers absent from application logs")
+'
+unset RELAY_LOG_PROBE
 if (( bench != 0 || chaos != 0 )); then exit 1; fi
 python ci/report.py

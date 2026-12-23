@@ -1,0 +1,46 @@
+name: Relay security checks
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify and install Trivy
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o scanner.tgz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  scanner.tgz' | sha256sum -c -
+          tar -xzf scanner.tgz trivy
+      - name: Block detected secrets without printing matches
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! "$RUNNER_TEMP/trivy" fs --scanners secret --exit-code 1 --quiet --format json --output "$RUNNER_TEMP/secret-check.json" .; then
+            echo "::error::Secret scan failed or detected a match. Review locally. No matches are published."
+            exit 1
+          fi
+      - name: Check application dependencies and images
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -t relay-audit-gateway .
+          docker build -t relay-audit-embedding ./embedding
+          flags=(--scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress)
+          failed=0
+          "$RUNNER_TEMP/trivy" fs "${flags[@]}" . || failed=1
+          for image in relay-audit-gateway relay-audit-embedding; do
+            "$RUNNER_TEMP/trivy" image --image-src docker "${flags[@]}" "$image" || failed=1
+          done
+          exit "$failed"

@@ -74,7 +74,7 @@ class Control {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           } catch (Exception e) {
-            LOG.error("Control task failed for {}", u.id, e);
+            LOG.error("Control task failed for {} ({})", u.id, e.getClass().getSimpleName());
           } finally {
             release();
           }
