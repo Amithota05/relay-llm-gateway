@@ -9,6 +9,15 @@ x-mock: &mock
     <<: *health
     test: ["CMD-SHELL", "grep -qi ':1F90 ' /proc/net/tcp*"]
 
+# Runtime restrictions for the two non-root application images.
+x-app-runtime: &app-runtime
+  read_only: true
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  # Temporary workspace for Tomcat, the JVM and Python. No persistent data.
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=64m,mode=1777
+
 services:
   db:
     image: postgres:17.6-alpine
@@ -31,6 +40,7 @@ services:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
 
   embedding:
+    <<: *app-runtime
     build: ./embedding
     healthcheck:
       <<: *health
@@ -40,6 +50,7 @@ services:
   fallback-llm: *mock
 
   gateway:
+    <<: *app-runtime
     build: .
     environment:
       DB_URL: jdbc:postgresql://db:5432/relay
