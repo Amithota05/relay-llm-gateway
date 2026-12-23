@@ -16,6 +16,7 @@ compose up --build --wait --wait-timeout 120
 python tests/calibrate.py
 python tests/contract.py
 python tests/regression.py
+python tests/hardening.py --ci
 python tests/cost.py
 
 # Collect only aggregate diagnostics on the disposable Compose services.
