@@ -15,8 +15,10 @@ jobs:
       K6_NO_USAGE_REPORT: "true"
       COMPOSE_BAKE: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -25,6 +27,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          docker compose --env-file .env.example -f compose.yaml -f compose.test.yaml pull db redis toxiproxy &
+          pull_pid=$!
           python -m pip install -r tests/requirements.txt &
           pip_pid=$!
           curl -fsSL --retry 3 https://github.com/grafana/k6/releases/download/v1.3.0/k6-v1.3.0-linux-amd64.tar.gz -o /tmp/k6.tgz
@@ -32,13 +36,21 @@ jobs:
           tar xzf /tmp/k6.tgz -C /tmp
           echo /tmp/k6-v1.3.0-linux-amd64 >> "$GITHUB_PATH"
           wait "$pip_pid"
+          wait "$pull_pid"
       - name: Run calibration, SDK, isolation, k6 and chaos gates
         run: |
-          rm -f results/*.json results/*.md
+          rm -f results/*.json results/*.md results/before.txt results/after.txt
           bash ci/test.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: gateway-measurements
-          path: results/
+          path: |
+            results/load.json
+            results/chaos.json
+            results/savings.json
+            results/sweep.md
+            results/README.md
+            results/before.txt
+            results/after.txt
           if-no-files-found: warn
