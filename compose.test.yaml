@@ -1,0 +1,23 @@
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+  redis:
+    ports: ["127.0.0.1:56379:6379"]
+  primary-llm:
+    tmpfs: ["/home/wiremock/mappings"]
+    ports: ["127.0.0.1:18081:8080"]
+  fallback-llm:
+    tmpfs: ["/home/wiremock/mappings"]
+    ports: ["127.0.0.1:18082:8080"]
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    ports: ["127.0.0.1:8474:8474"]
+  gateway:
+    environment:
+      PRIMARY_URL: http://toxiproxy:18666/v1/chat/completions
+      FALLBACK_URL: http://fallback-llm:8080/v1/chat/completions
+      PRIMARY_KEY: ""
+      FALLBACK_KEY: ""
+      FALLBACK_FORMAT: openai
+      EVAL_MODE: "true"
+      FIRST_TOKEN_MS: "1000"

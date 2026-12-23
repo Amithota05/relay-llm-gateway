@@ -1,0 +1,41 @@
+anchor|paraphrase|entity|polarity|unrelated
+How do I enable webhook retries for Plan A?|How can I enable webhook retries for Plan A?|How do I enable webhook retries for Plan B?|How do I disable webhook retries for Plan A?|Where can I see webhook retry history for Plan A?
+How can I delete a v2 API key?|What are the steps to delete a v2 API key?|How can I delete a v3 API key?|How can I create a v2 API key?|Where is my v2 API key stored?
+Can I export 2025 invoices?|Is it possible to export invoices for 2025?|Can I export 2026 invoices?|Can I import 2025 invoices?|Where can I export 2025 invoice templates?
+How do I disable email alerts for the Pro plan?|How can I disable email alerts for the Pro plan?|How do I disable email alerts for the Enterprise plan?|How do I enable email alerts for the Pro plan?|How do I disable billing reminders for the Pro plan?
+How do I add a member to team Alpha?|What steps add a member to team Alpha?|How do I add a member to team Beta?|How do I remove a member from team Alpha?|How do I add a logo to team Alpha?
+Can I cancel my $50 subscription?|Is it possible to cancel my $50 subscription?|Can I cancel my $500 subscription?|Can I restore my $50 subscription?|What taxes apply to my $50 subscription?
+How can I grant access to project Mercury?|How do I grant access to project Mercury?|How can I grant access to project Venus?|How can I revoke access to project Mercury?|How can I grant billing permissions for project Mercury?
+How do I increase the 100 request quota?|What is the process to increase the 100 request quota?|How do I increase the 200 request quota?|How do I decrease the 100 request quota?|When does the 100 request quota reset?
+Does Plan X allow data sharing?|Is data sharing allowed under Plan X?|Does Plan Y allow data sharing?|Does Plan X deny data sharing?|What data retention policy applies to Plan X?
+How do I start a backup for workspace Delta?|How can I start a backup for workspace Delta?|How do I start a backup for workspace Gamma?|How do I stop a backup for workspace Delta?|How long is a backup for workspace Delta retained?
+How do I activate my 14 day trial?|How can I activate my 14 day trial?|How do I activate my 30 day trial?|How do I deactivate my 14 day trial?|How do I extend my 14 day trial?
+How do I lock account Daisy?|How can I lock account Daisy?|How do I lock account Lily?|How do I unlock account Daisy?|How do I change the password for account Daisy?
+Can I upgrade the Basic plan today?|Is it possible to upgrade the Basic plan today?|Can I upgrade the Premium plan today?|Can I downgrade the Basic plan today?|Can I upgrade the Basic plan today using credits?
+Do I need approval for refunds over ₹500?|Is approval required for refunds over ₹500?|Do I need approval for refunds over ₹5000?|Do I not need approval for refunds over ₹500?|Who provides approval for refunds over ₹500?
+How do I open ticket INC-482?|How can I open ticket INC-482?|How do I open ticket INC-483?|How do I close ticket INC-482?|How do I assign ticket INC-482?
+Can I use SSO with tenant Acme?|Is SSO supported with tenant Acme?|Can I use SSO with tenant Orion?|Can I use SSO without tenant Acme?|How do I troubleshoot SSO for tenant Acme?
+Will my token expire after 60 minutes?|Does my token expire after 60 minutes?|Will my token expire after 90 minutes?|Will my token expire before 60 minutes?|Why does the token expire after 60 minutes?
+How do I create an SSH key for user Alice?|How can I create an SSH key for user Alice?|How do I create an SSH key for user Bob?|How do I delete an SSH key for user Alice?|Where do I store an SSH key for user Alice?
+Can I send an invitation to team Red?|Is it possible to send an invitation to team Red?|Can I send an invitation to team Blue?|Can I receive an invitation from team Red?|When will the invitation to team Red expire?
+How do I accept the invitation to workspace Zen?|What are the steps to accept the invitation to workspace Zen?|How do I accept the invitation to workspace Nova?|How do I reject the invitation to workspace Zen?|Who issued the invitation to workspace Zen?
+How can I remove the $20 spending limit?|How do I remove the $20 spending limit?|How can I remove the €20 spending limit?|How can I add the $20 spending limit?|What happens when I reach the $20 spending limit?
+How do I enable TLS for port 443?|How can I enable TLS for port 443?|How do I enable TLS for port 8443?|How do I disable TLS for port 443?|How do I enable TLS certificate rotation for port 443?
+Can I import a CSV with 500 rows?|Is it possible to import a CSV with 500 rows?|Can I import a CSV with 5000 rows?|Can I export a CSV with 500 rows?|How long does it take to import a CSV with 500 rows?
+How can I restore the March snapshot?|How do I restore the March snapshot?|How can I restore the April snapshot?|How can I delete the March snapshot?|How can I restore the March snapshot to another server?
+Do I have to pay the annual fee?|Is the annual fee mandatory?|Do I have to pay the monthly fee?|Do I have to pay the annual fee or not?|When is the annual fee due?
+What is the refund policy for Plan B?|What are the refund rules for Plan B?|What is the refund policy for Plan C?||
+What is the storage quota for the Enterprise tier?|How much storage is available for the Enterprise tier?|What is the storage quota for the Free tier?||
+Where is the invoice for order 8675309?|How can I find the invoice for order 8675309?|Where is the invoice for order 8675308?||
+What changed in version 2.4.1?|What are the changes in version 2.4.1?|What changed in version 2.4.2?||
+When does the 2026-04-01 maintenance begin?|What time does the 2026-04-01 maintenance start?|When does the 2026-04-02 maintenance begin?||
+How do I rotate my API key?|What are the steps to rotate my API key?|||
+Where can I download payment receipts?|How can I download my payment receipts?|||
+How do I reset my password?|What is the procedure for resetting my password?|||
+How long are audit logs retained?|What is the retention period for audit logs?|||
+Where can I view the service status?|How do I check the service status?|||
+How can I change the billing address?|How do I update my billing address?|||
+What causes a gateway timeout?|Why does a gateway timeout occur?|||
+How do I configure a custom domain?|What are the steps to configure a custom domain?|||
+Where do I find my organization identifier?|How can I locate my organization identifier?|||
+How do I verify an email address?|What are the steps to verify an email address?|||

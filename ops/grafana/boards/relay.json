@@ -1,0 +1,201 @@
+{
+  "title": "Relay \u00b7 Gateway health",
+  "uid": "relay",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Requests per second",
+      "id": 1,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(cache_tier) (rate(relay_requests_total[1m]))",
+          "legendFormat": "{{cache_tier}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache hit rate",
+      "id": 2,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(cache_tier) (rate(relay_requests_total{cache_tier=~\"L1|L2\"}[1m])) / scalar(sum(rate(relay_requests_total[1m])))",
+          "legendFormat": "{{cache_tier}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Request latency",
+      "id": 3,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by(le,cache_tier) (rate(relay_latency_seconds_bucket[2m])))",
+          "legendFormat": "p50 {{cache_tier}}"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by(le,cache_tier) (rate(relay_latency_seconds_bucket[2m])))",
+          "legendFormat": "p95 {{cache_tier}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Time to first token",
+      "id": 4,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by(le,provider) (rate(relay_ttft_seconds_bucket[2m])))",
+          "legendFormat": "p50 {{provider}}"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by(le,provider) (rate(relay_ttft_seconds_bucket[2m])))",
+          "legendFormat": "p95 {{provider}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Total cost and avoided cost",
+      "id": 5,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(relay_cost_usd_total)",
+          "legendFormat": "Billed"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(relay_saved_usd_total)",
+          "legendFormat": "Avoided"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Fallbacks and errors per minute",
+      "id": 6,
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "relay-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(relay_fallback_total[1m]))",
+          "legendFormat": "Fallback"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(code) (increase(relay_errors_total[1m]))",
+          "legendFormat": "{{code}}"
+        }
+      ]
+    }
+  ]
+}

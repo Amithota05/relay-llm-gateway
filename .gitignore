@@ -1,0 +1,77 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+credentials.json
+
+# Java and Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Generated model assets
+models/
+*.onnx
+
+# Local database and cache files
+*.rdb
+*.aof
+appendonlydir/
+pgdata/
+redisdata/
+
+# Temporary files
+*.tmp
+*.bak
+*.backup
+*.swp
+
+# Generated load test output
+circuit-breaker-results.csv
+*.jtl
+
+# Local Docker overrides
+compose.override.yaml
+docker-compose.override.yml
+
+# Downloaded archives
+*.zip
+*.tar.gz

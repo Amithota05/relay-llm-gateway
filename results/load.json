@@ -1,0 +1,16 @@
+{
+  "exact_ms": 2.7759915,
+  "semantic_ms": 8.55626515,
+  "overhead_ms": 6.030012249999985,
+  "server_errors": 0,
+  "unexpected_response": 0,
+  "dropped_iterations": 0,
+  "http_reqs": 3001,
+  "billed_nano": 60000000,
+  "saved_nano": 90050000,
+  "counts": {
+    "MISS": 1200,
+    "L1": 751,
+    "L2": 1050
+  }
+}

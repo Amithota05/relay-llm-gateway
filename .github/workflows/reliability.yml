@@ -1,0 +1,44 @@
+name: Gateway reliability
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      K6_NO_USAGE_REPORT: "true"
+      COMPOSE_BAKE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - name: Install test dependencies and verified k6 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install -r tests/requirements.txt &
+          pip_pid=$!
+          curl -fsSL --retry 3 https://github.com/grafana/k6/releases/download/v1.3.0/k6-v1.3.0-linux-amd64.tar.gz -o /tmp/k6.tgz
+          echo '84d26fc1f7bc03e02f2e016b3b1b20c032e05dfe461fca82de4e3a6ebe72ddbd  /tmp/k6.tgz' | sha256sum -c -
+          tar xzf /tmp/k6.tgz -C /tmp
+          echo /tmp/k6-v1.3.0-linux-amd64 >> "$GITHUB_PATH"
+          wait "$pip_pid"
+      - name: Run calibration, SDK, isolation, k6 and chaos gates
+        run: |
+          rm -f results/*.json results/*.md
+          bash ci/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gateway-measurements
+          path: results/
+          if-no-files-found: warn

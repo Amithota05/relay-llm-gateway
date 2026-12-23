@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/chat/completions",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.stream == true)]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/event-stream"
+    },
+    "body": "data: {\"id\": \"chatcmpl-fixture\", \"object\": \"chat.completion.chunk\", \"model\": \"gpt-4o-mini\", \"created\": 1730000000, \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Hello from \"}, \"finish_reason\": null}]}\n\ndata: {\"id\": \"chatcmpl-fixture\", \"object\": \"chat.completion.chunk\", \"model\": \"gpt-4o-mini\", \"created\": 1730000000, \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"the local mock.\"}, \"finish_reason\": null}]}\n\ndata: {\"id\": \"chatcmpl-fixture\", \"object\": \"chat.completion.chunk\", \"model\": \"gpt-4o-mini\", \"created\": 1730000000, \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}\n\ndata: {\"id\": \"chatcmpl-fixture\", \"object\": \"chat.completion.chunk\", \"model\": \"gpt-4o-mini\", \"created\": 1730000000, \"choices\": [], \"usage\": {\"prompt_tokens\": 30, \"completion_tokens\": 10, \"total_tokens\": 40}}\n\ndata: [DONE]\n\n"
+  }
+}

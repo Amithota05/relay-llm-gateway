@@ -1,0 +1,94 @@
+x-health: &health
+  interval: 3s
+  timeout: 3s
+  retries: 40
+
+x-mock: &mock
+  build: ./ops/mocks
+  healthcheck:
+    <<: *health
+    test: ["CMD-SHELL", "grep -qi ':1F90 ' /proc/net/tcp*"]
+
+services:
+  db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-db-only}
+      POSTGRES_DB: relay
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+
+  redis:
+    image: redis/redis-stack-server:7.4.0-v8
+    environment:
+      REDIS_ARGS: "--appendonly yes --appendfsync always --maxmemory-policy noeviction"
+    volumes: [redisdata:/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+
+  embedding:
+    build: ./embedding
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+
+  primary-llm: *mock
+  fallback-llm: *mock
+
+  gateway:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/relay
+      DB_PASSWORD: ${DB_PASSWORD:-local-db-only}
+      REDIS_HOST: redis
+      EMBED_URL: http://embedding:8000
+      BOOTSTRAP_KEY: ${BOOTSTRAP_KEY:-sk-local-development-only}
+      PRIMARY_URL: ${PRIMARY_URL:-http://primary-llm:8080/v1/chat/completions}
+      PRIMARY_KEY: ${PRIMARY_KEY:-}
+      PRIMARY_MODEL: ${PRIMARY_MODEL:-gpt-4o-mini}
+      FALLBACK_URL: ${FALLBACK_URL-http://fallback-llm:8080/v1/chat/completions}
+      FALLBACK_KEY: ${FALLBACK_KEY:-}
+      FALLBACK_MODEL: ${FALLBACK_MODEL:-gpt-4o-mini}
+      FALLBACK_FORMAT: ${FALLBACK_FORMAT:-openai}
+      PUBLIC_MODEL: ${PUBLIC_MODEL:-gpt-4o-mini}
+      FIRST_TOKEN_MS: ${FIRST_TOKEN_MS:-5000}
+      BALANCED_THRESHOLD: ${BALANCED_THRESHOLD:-0.96}
+      INPUT_NANO: ${INPUT_NANO:-1000}
+      OUTPUT_NANO: ${OUTPUT_NANO:-2000}
+      CACHE_VERSION: ${CACHE_VERSION:-1}
+      OTLP_TRACES_URL: ${OTLP_TRACES_URL:-}
+    ports: ["127.0.0.1:8080:8080","127.0.0.1:9091:9091"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      primary-llm: {condition: service_healthy}
+      fallback-llm: {condition: service_healthy}
+      embedding: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9091/actuator/health >/dev/null"]
+
+  prometheus:
+    image: prom/prometheus:v3.6.0
+    profiles: [monitor]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [monitor]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-demo-dashboard-only}
+    volumes: ["./ops/grafana:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+  collector:
+    image: otel/opentelemetry-collector:0.136.0
+    profiles: [monitor]
+    command: ["--config=/etc/otel.yaml"]
+    volumes: ["./ops/otel.yaml:/etc/otel.yaml:ro"]
+volumes:
+  pgdata:
+  redisdata:
