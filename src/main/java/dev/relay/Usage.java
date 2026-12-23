@@ -12,6 +12,7 @@ final class Usage {
   final long start;
   final Plan plan;
   final String tenant;
+  String keyHash;
   final long ceiling;
   String provider = "none", tier = "MISS";
   long in, out, cost, saved, uncertain;
