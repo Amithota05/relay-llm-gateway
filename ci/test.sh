@@ -5,14 +5,40 @@ command -v k6 >/dev/null
 python -c "import redis, psycopg, openai, requests"
 export COMPOSE_PROJECT_NAME=relaytest$$
 unset BOOTSTRAP_KEY DB_PASSWORD PUBLIC_MODEL PRIMARY_KEY FALLBACK_KEY PRIMARY_MODEL FALLBACK_MODEL INPUT_NANO OUTPUT_NANO OTLP_TRACES_URL BALANCED_THRESHOLD PG_DSN REDIS_PORT
-compose() { docker compose --env-file .env.example -f compose.yaml -f compose.test.yaml "$@"; }
+# Only the disposable PR project uses a RAM-backed Redis data directory.
+# Manual and local runs continue to exercise the original disk-backed volume.
+files=(-f compose.yaml -f compose.test.yaml)
+overlay=""
+export RELAY_TEST_STORAGE="Redis on disk"
+compose() { docker compose --env-file .env.example "${files[@]}" "$@"; }
 cleanup() {
-  if [ "$?" -ne 0 ]; then compose ps --all || true; fi
-  compose down -v --remove-orphans
+  local status=$?
+  if (( status != 0 )); then compose ps --all || true; fi
+  compose down -v --remove-orphans || status=1
+  if [[ -n "$overlay" ]]; then rm -f "$overlay"; fi
+  exit "$status"
 }
+if [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+  overlay=$(mktemp "${RUNNER_TEMP:-/tmp}/relay-redis-XXXXXX")
+  cat > "$overlay" <<'YAML'
+services:
+  redis:
+    volumes: !override
+      - type: tmpfs
+        target: /data
+        tmpfs:
+          size: 268435456
+YAML
+  files+=(-f "$overlay")
+  export RELAY_TEST_STORAGE="Redis on tmpfs (no disk durability)"
+fi
 trap cleanup EXIT
+echo "Test storage: $RELAY_TEST_STORAGE; PostgreSQL on disk" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 mkdir -p results
 compose up --build --wait --wait-timeout 120
+if [[ -n "$overlay" ]]; then
+  compose exec -T redis cat /proc/mounts | grep -E ' /data tmpfs ' >/dev/null
+fi
 python tests/calibrate.py
 python tests/contract.py
 python tests/regression.py
@@ -36,6 +62,7 @@ PY
 snapshot() {
   {
     date -u
+    echo "$RELAY_TEST_STORAGE"
     compose exec -T redis redis-cli CONFIG GET appendfsync
     compose exec -T redis redis-cli INFO persistence
     compose exec -T redis redis-cli LATENCY LATEST

@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Verify and install Trivy
@@ -23,6 +23,7 @@ jobs:
           echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  scanner.tgz' | sha256sum -c -
           tar -xzf scanner.tgz trivy
       - name: Block detected secrets without printing matches
+        id: secret
         shell: bash
         run: |
           set -euo pipefail
@@ -46,17 +47,78 @@ jobs:
               exit 1
               ;;
           esac
-      - name: Check application dependencies and images
+      - name: Build gateway and reuse its Maven metadata
+        id: gateway
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
-          docker build -t relay-audit-gateway .
-          docker build -t relay-audit-embedding ./embedding
-          flags=(--scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress)
+          docker build --pull -t relay-audit-gateway .
+          # Use the same BuildKit builder and Maven cache target as the gateway.
+          # Export only POM metadata to the local runner, never into the runtime image.
+          mkdir -p "$HOME/.m2/repository"
+          docker buildx build --target metadata --output "type=local,dest=$HOME/.m2/repository" -f - . <<'DOCKER'
+          FROM maven:3.9.9-eclipse-temurin-21 AS pomfiles
+          RUN --mount=type=cache,target=/root/.m2 mkdir -p /metadata && cd /root/.m2/repository && find . -name '*.pom' -exec cp --parents '{}' /metadata/ \;
+          FROM scratch AS metadata
+          COPY --from=pomfiles /metadata/ /
+          DOCKER
+          test -d "$HOME/.m2/repository/org/springframework/boot/spring-boot-dependencies"
+      - name: Build embedding image
+        id: embedding
+        if: "!cancelled() && github.event_name != 'pull_request' && steps.secret.outcome == 'success'"
+        run: docker build --pull -t relay-audit-embedding ./embedding
+      - name: Check dependencies and both runtime images
+        if: "!cancelled() && github.event_name != 'pull_request' && steps.secret.outcome == 'success'"
+        shell: bash
+        env:
+          GATEWAY_BUILD: ${{ steps.gateway.outcome }}
+          EMBEDDING_BUILD: ${{ steps.embedding.outcome }}
+        run: |
+          set -euo pipefail
           failed=0
-          "$RUNNER_TEMP/trivy" fs "${flags[@]}" . || failed=1
-          for image in relay-audit-gateway relay-audit-embedding; do
-            "$RUNNER_TEMP/trivy" image --image-src docker "${flags[@]}" "$image" || failed=1
+          printf '### Dependency and image checks\n\n| Target | Result |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          scan() {
+            local name="$1" mode="$2" rc=0
+            shift 2
+            echo "::group::Trivy $name"
+            "$RUNNER_TEMP/trivy" "$mode" --scanners vuln --severity HIGH,CRITICAL \
+              --exit-code 42 --no-progress --disable-telemetry --format json \
+              --output "$RUNNER_TEMP/$name.json" "$@" || rc=$?
+            echo "::endgroup::"
+            case "$rc" in
+              0|42)
+                python - "$RUNNER_TEMP/$name.json" "$name" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          rows = [v for r in report.get("Results", []) for v in r.get("Vulnerabilities") or []]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print(f"| {sys.argv[2]} | {len(rows)} HIGH or CRITICAL findings |", file=f)
+          for v in rows:
+              print("Finding", v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"],
+                    "Fixed in", v.get("FixedVersion") or "no fix listed")
+          PY
+                if [[ "$rc" == 42 ]]; then
+                  echo "::error::$name contains HIGH or CRITICAL findings. See package list above."
+                  failed=1
+                fi
+                ;;
+              *)
+                echo "::error::$name scanner error (exit $rc). See Trivy diagnostics."
+                echo "| $name | Scanner error ($rc) |" >> "$GITHUB_STEP_SUMMARY"
+                failed=1
+                ;;
+            esac
+          }
+          scan repository fs .
+          for target in gateway embedding; do
+            state="${target^^}_BUILD"
+            if [[ "${!state}" == success ]]; then
+              scan "$target" image --image-src docker "relay-audit-$target"
+            else
+              echo "| $target | Build failed or skipped |" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
           done
           exit "$failed"
