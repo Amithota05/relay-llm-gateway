@@ -7,7 +7,7 @@ COPY src src
 
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp package
 
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:25-jre-jammy
 
 WORKDIR /app
 
