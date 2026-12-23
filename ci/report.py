@@ -14,7 +14,8 @@ tau, recall, fp = re.search(
 ).groups()
 reduction = cost["saved_nano"] / (cost["billed_nano"] + cost["saved_nano"])
 source = "GitHub Actions" if os.getenv("GITHUB_ACTIONS") else "Local integration run"
-table = f"""**{source}** · {load["http_reqs"]:,} requests over 60 seconds · 50 requests/s · local WireMock providers
+storage = os.getenv("RELAY_TEST_STORAGE", "Redis storage unspecified")
+table = f"""**{source}** · {load["http_reqs"]:,} requests over 60 seconds · 50 requests/s · local WireMock providers · {storage}
 
 | Metric | Baseline | Measured | Gate |
 |---|---|---|---|
