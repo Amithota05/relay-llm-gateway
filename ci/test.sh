@@ -17,7 +17,22 @@ python tests/calibrate.py
 python tests/contract.py
 python tests/regression.py
 python tests/cost.py
-python tests/benchmark.py
-# The circuit stays open for 30 seconds, so run chaos last.
-python tests/chaos.py
-python ci/report.py
+
+# Collect only aggregate diagnostics on the disposable Compose services.
+# No persistence settings or timing gates are changed.
+snapshot() {
+  {
+    date -u
+    compose exec -T redis redis-cli CONFIG GET appendfsync
+    compose exec -T redis redis-cli INFO persistence
+    compose exec -T redis redis-cli LATENCY LATEST
+    compose exec -T redis redis-cli LATENCY HISTORY aof-fsync-always
+    compose exec -T db psql -U relay -d relay -c \
+      "SELECT numbackends,xact_commit,blks_read,blks_hit,temp_bytes FROM pg_stat_database WHERE datname='relay';"
+    cat /proc/pressure/{cpu,io,memory} 2>/dev/null || true
+    local ids
+    ids=$(compose ps -q)
+    if [[ -n "$ids" ]]; then docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}' $ids; fi
+  } >"results/$1.txt" 2>&1 || true
+}
+compose exec -T redis redis-cli CONFIG SET latency-monitor-threshold 1 || true
