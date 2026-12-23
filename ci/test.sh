@@ -36,3 +36,25 @@ snapshot() {
   } >"results/$1.txt" 2>&1 || true
 }
 compose exec -T redis redis-cli CONFIG SET latency-monitor-threshold 1 || true
+snapshot before
+bench=0
+echo "::group::k6 latency and routing"
+python -u tests/benchmark.py 2>&1 | tee results/benchmark.log || bench=$?
+echo "::endgroup::"
+snapshot after
+if (( bench != 0 )); then
+  echo "::error::Benchmark failed (exit $bench). See load.json and benchmark.log."
+fi
+
+# Keep chaos last. Its final test leaves the primary circuit open.
+chaos=0
+echo "::group::Chaos and recovery"
+python -u tests/chaos.py 2>&1 | tee results/chaos.log || chaos=$?
+echo "::endgroup::"
+if (( chaos != 0 )); then
+  echo "::error::Chaos tests failed (exit $chaos). See chaos.log."
+fi
+printf 'Benchmark exit: %s. Chaos exit: %s. Zero means passed.\n' "$bench" "$chaos" \
+  >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+if (( bench != 0 || chaos != 0 )); then exit 1; fi
+python ci/report.py
