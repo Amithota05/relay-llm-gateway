@@ -26,10 +26,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! "$RUNNER_TEMP/trivy" fs --scanners secret --exit-code 1 --quiet --format json --output "$RUNNER_TEMP/secret-check.json" .; then
-            echo "::error::Secret scan failed or detected a match. Review locally. No matches are published."
-            exit 1
-          fi
+          report="$RUNNER_TEMP/secret-check.json"
+          trap 'rm -f "$report"' EXIT
+          # Secret detection does not require remote Maven metadata.
+          status=0
+          "$RUNNER_TEMP/trivy" fs --scanners secret --offline-scan --disable-telemetry \
+            --exit-code 42 --quiet --format json --output "$report" . || status=$?
+          case "$status" in
+            0)
+              test -s "$report" || { echo "::error::Trivy produced no report"; exit 1; }
+              echo "Secret scan passed."
+              ;;
+            42)
+              echo "::error::Trivy flagged a potential secret. Review the scan privately."
+              exit 1
+              ;;
+            *)
+              echo "::error::Trivy could not finish (exit $status). See scanner diagnostics above."
+              exit 1
+              ;;
+          esac
       - name: Check application dependencies and images
         if: github.event_name != 'pull_request'
         shell: bash
