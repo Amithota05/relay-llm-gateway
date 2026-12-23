@@ -1,5 +1,7 @@
 """Additional correctness and isolation tests for the project's own disposable fixture."""
 
+import json
+
 from common import (
     API,
     MODEL,
@@ -15,7 +17,7 @@ from common import (
     time,
     wait_for,
 )
-from fixtures import event
+from fixtures import COMPLETION, event
 
 setup()
 a, b = tenant("alice"), tenant("bob")
@@ -47,6 +49,53 @@ def require_miss(*args, **kwargs):
     return r.headers["X-Eval-Key"]
 
 
+def quantity_regression():
+    # Separate tenant so these vectors never affect the calibration dataset.
+    key = tenant("quantity")
+    five = "Explain Redis caching in exactly five simple bullet points."
+    ten = five.replace("five", "ten")
+    seven = five.replace("five", "7")
+    paraphrase = "Can you explain Redis caching in exactly five simple bullet points?"
+    cases = [
+        (five, "MISS", 5),
+        (five, "L1", 5),
+        (paraphrase, "L2", 5),
+        (ten, "MISS", 10),
+        (ten, "L1", 10),
+        (five, "L1", 5),
+        (seven, "MISS", 7),
+        (seven, "L1", 7),
+    ]
+
+    def answer(count):
+        return "\n".join(f"- Redis item {i}" for i in range(1, count + 1))
+
+    # One distinct fixture per count. Keep the previous fixture active on hits
+    # so a stale answer or accidental upstream call fails the checks.
+    try:
+        for step, (question, tier, count) in enumerate(cases, start=1):
+            if tier == "MISS":
+                choice = dict(COMPLETION["choices"][0])
+                choice["message"] = dict(role="assistant", content=answer(count))
+                mock(mapping(body=json.dumps(dict(COMPLETION, choices=[choice]))))
+            response = chat(question, key, temperature=0.1, max_tokens=1024)
+            actual = response.headers.get("X-Gateway-Cache")
+            provider = response.headers.get("X-Gateway-Provider")
+            expected = "primary" if tier == "MISS" else "cache"
+            details = (step, question, response.status_code, tier, actual, provider)
+            assert response.status_code == 200, details
+            assert (actual, provider) == (tier, expected), details
+            content = response.json()["choices"][0]["message"]["content"]
+            assert content == answer(count), (details, content)
+            if tier == "MISS":
+                digest = response.headers["X-Eval-Key"]
+                wait_for(lambda d=digest: R.exists("l1:" + d, "vec:" + d) == 2)
+    finally:
+        mock()
+    print("Quantity regression passed all 8 requests")
+
+
+quantity_regression()
 first = require_miss(prompt, a)
 wait_for(lambda: R.exists("l1:" + first, "vec:" + first) == 2)
 assert chat(prompt, a).headers["X-Gateway-Cache"] == "L1"
