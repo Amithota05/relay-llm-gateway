@@ -13,7 +13,7 @@ import redis.clients.jedis.JedisPool;
 
 @Component
 class Budget {
-  record Account(String tenant, long cap, int rpm, int tpm, boolean initialized) {}
+  record Account(String tenant, long cap, int rpm, int tpm, boolean initialized, String keyHash) {}
 
   private final JdbcTemplate db;
   private final JedisPool pool;
@@ -50,29 +50,39 @@ class Budget {
       }
     }
     if (!key.isEmpty()) {
-      if (key.length() < 20) throw new IllegalArgumentException("BOOTSTRAP_KEY too short");
-      db.update(
-          "INSERT INTO tenants(id,cap_nano,rpm,tpm) VALUES('demo',100000000000,10000,50000000) ON"
-              + " CONFLICT DO NOTHING");
-      db.update(
-          "INSERT INTO virtual_keys(digest,tenant_id) VALUES(?,'demo') ON CONFLICT DO NOTHING",
-          sha(key));
+      if (key.length() < 20 || key.length() > 513 || !key.matches("[!-~]+"))
+        throw new IllegalArgumentException("Invalid BOOTSTRAP_KEY length or characters");
+      tx.executeWithoutResult(
+          status -> {
+            db.update(
+                "INSERT INTO tenants(id,cap_nano,rpm,tpm) VALUES('demo',100000000000,10000,50000000)"
+                    + " ON CONFLICT DO NOTHING");
+            if (!Boolean.TRUE.equals(
+                db.queryForObject("SELECT relay_bootstrap(?)", Boolean.class, sha(key))))
+              throw new IllegalStateException(
+                  "Bootstrap key mismatch, expired or revoked. Check configuration or rotate explicitly.");
+          });
     }
   }
 
   Account authenticate(String auth) {
     if (auth == null || !auth.startsWith("Bearer ") || auth.length() > 520)
       throw new Problem(401, "invalid_api_key");
+    String keyHash = sha(auth.substring(7));
     var rows =
         db.query(
             """
-            SELECT id,cap_nano,rpm,tpm,initialized FROM tenants JOIN virtual_keys ON id=tenant_id
-            WHERE digest=? AND enabled
+            SELECT id,cap_nano,rpm,tpm,initialized,
+              last_used_at IS NULL OR last_used_at < statement_timestamp() - interval '1 minute'
+            FROM tenants JOIN virtual_keys ON id=tenant_id
+            WHERE digest=? AND enabled AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > statement_timestamp())
             """,
             (r, i) ->
                 new Account(
-                    r.getString(1), r.getLong(2), r.getInt(3), r.getInt(4), r.getBoolean(5)),
-            sha(auth.substring(7)));
+                    r.getString(1), r.getLong(2), r.getInt(3), r.getInt(4), r.getBoolean(5),
+                    r.getBoolean(6) ? keyHash : null),
+            keyHash);
     if (rows.isEmpty()) throw new Problem(401, "invalid_api_key");
     return rows.getFirst();
   }
@@ -84,6 +94,7 @@ class Budget {
   }
 
   void reserve(Account a, Usage u) {
+    u.keyHash = a.keyHash();
     var k = keys(a.tenant());
     if (!a.initialized())
       tx.executeWithoutResult(
@@ -143,6 +154,19 @@ class Budget {
         u.latency);
     try (var j = pool.getResource()) {
       j.eval(settle, keys(u.tenant), List.of(u.id.toString(), "" + u.cost, "" + (u.in + u.out)));
+    }
+    if (u.keyHash == null) return;
+    // Best-effort metadata after settlement. Never retry billing for a timestamp.
+    try {
+      db.update(
+          """
+          UPDATE virtual_keys SET last_used_at=statement_timestamp()
+          WHERE digest=? AND tenant_id=? AND enabled AND revoked_at IS NULL
+            AND (last_used_at IS NULL OR last_used_at < statement_timestamp() - interval '1 minute')
+          """,
+          u.keyHash, u.tenant);
+    } catch (org.springframework.dao.DataAccessException ignored) {
+      org.slf4j.LoggerFactory.getLogger(Budget.class).warn("Key usage timestamp update skipped");
     }
   }
 }

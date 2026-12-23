@@ -28,3 +28,67 @@ DO $$ BEGIN
  FOR EACH STATEMENT EXECUTE FUNCTION immutable_ledger();
  END IF;
 END $$;;
+-- Existing keys have unknown creation dates. Only new rows get a timestamp.
+ALTER TABLE virtual_keys
+ ADD COLUMN IF NOT EXISTS created_at timestamptz,
+ ADD COLUMN IF NOT EXISTS last_used_at timestamptz,
+ ADD COLUMN IF NOT EXISTS expires_at timestamptz,
+ ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+ ADD COLUMN IF NOT EXISTS label text,
+ ADD COLUMN IF NOT EXISTS is_bootstrap boolean NOT NULL DEFAULT false;;
+ALTER TABLE virtual_keys ALTER COLUMN created_at SET DEFAULT now();;
+CREATE UNIQUE INDEX IF NOT EXISTS one_enabled_bootstrap
+ ON virtual_keys(tenant_id) WHERE is_bootstrap AND enabled;;
+CREATE OR REPLACE FUNCTION relay_key_state() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD.revoked_at IS NOT NULL THEN
+   NEW.revoked_at := OLD.revoked_at;
+   NEW.enabled := false;
+ ELSIF OLD.enabled AND NOT NEW.enabled THEN
+   NEW.revoked_at := clock_timestamp();
+ ELSIF NEW.revoked_at IS NOT NULL THEN
+   NEW.enabled := false;
+ END IF;
+ RETURN NEW;
+END
+$$;;
+CREATE OR REPLACE TRIGGER relay_key_state_change
+ BEFORE UPDATE OF enabled, revoked_at ON virtual_keys
+ FOR EACH ROW EXECUTE FUNCTION relay_key_state();;
+
+-- NULL previous digest means startup. A rotation requires the current digest.
+CREATE OR REPLACE FUNCTION relay_bootstrap(next_hash text, previous_hash text DEFAULT NULL)
+RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+ IF next_hash IS NULL OR next_hash !~ '^[0-9a-f]{64}$' THEN
+   RAISE EXCEPTION 'Invalid bootstrap digest';
+ END IF;
+ PERFORM 1 FROM tenants WHERE id='demo' FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Missing bootstrap tenant'; END IF;
+ IF previous_hash IS NOT NULL THEN
+   IF previous_hash !~ '^[0-9a-f]{64}$'
+      OR EXISTS (SELECT 1 FROM virtual_keys WHERE digest=next_hash) THEN
+     RAISE EXCEPTION 'Rotation requires a fresh key';
+   END IF;
+   UPDATE virtual_keys SET enabled=false
+    WHERE tenant_id='demo' AND is_bootstrap AND enabled AND digest=previous_hash;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Stale bootstrap rotation'; END IF;
+ ELSIF EXISTS (SELECT 1 FROM virtual_keys WHERE tenant_id='demo') THEN
+   IF EXISTS (SELECT 1 FROM virtual_keys WHERE tenant_id='demo' AND is_bootstrap) THEN
+     RETURN EXISTS (SELECT 1 FROM virtual_keys WHERE tenant_id='demo'
+       AND is_bootstrap AND enabled AND digest=next_hash AND revoked_at IS NULL
+       AND (expires_at IS NULL OR expires_at>statement_timestamp()));
+   END IF;
+   -- Upgrade only the matching legacy key, never guess among other keys.
+   UPDATE virtual_keys SET is_bootstrap=true, label=coalesce(label,'bootstrap')
+    WHERE tenant_id='demo' AND digest=next_hash AND enabled AND revoked_at IS NULL
+      AND (expires_at IS NULL OR expires_at>statement_timestamp());
+   RETURN FOUND;
+ END IF;
+ INSERT INTO virtual_keys(digest,tenant_id,label,is_bootstrap)
+ VALUES(next_hash,'demo','bootstrap',true) ON CONFLICT DO NOTHING;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Bootstrap registration conflict'; END IF;
+ RETURN true;
+END
+$$;;
+REVOKE EXECUTE ON FUNCTION relay_bootstrap(text,text) FROM PUBLIC;;

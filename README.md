@@ -133,7 +133,33 @@ Only a standalone user message with at most one preceding system/developer messa
 
 Use `.env.example` as the template for an optional local `.env`. Leave it untouched for the free demo. The API binds to loopback on port 8080. Metrics and health use 9091. The default stack exposes no database, model, mock or Redis port to the host. The integration overlay exposes extra loopback ports to run tests.
 
-For a real provider, stop the demo and use a fresh Compose project such as `docker compose -p relayprivate up -d --build --wait`. Keep that project name for subsequent commands. Replace the bootstrap key with a high-entropy secret, set a unique DB password, configure the full HTTPS `PRIMARY_URL` including the completion path, `PRIMARY_MODEL`, `PRIMARY_KEY`, pricing and caps. Set `FALLBACK_URL=` explicitly to disable fallback or configure another HTTPS endpoint, key and model. The gateway refuses paid credentials alongside the bundled demo key or HTTP provider URLs. Changing the bootstrap variable adds a new key. Revoke old keys explicitly in `virtual_keys`. A disabled key stays disabled on restart.
+For a real provider, stop the demo and use a fresh Compose project such as `docker compose -p relayprivate up -d --build --wait`. Keep that project name for subsequent commands. Replace the bootstrap key with a high-entropy secret, set a unique DB password, configure the full HTTPS `PRIMARY_URL` including the completion path, `PRIMARY_MODEL`, `PRIMARY_KEY`, pricing and caps. Set `FALLBACK_URL=` explicitly to disable fallback or configure another HTTPS endpoint, key and model. The gateway refuses paid credentials alongside the bundled demo key or HTTP provider URLs. Keep the current BOOTSTRAP_KEY during the first upgrade. Startup registers the matching legacy key without changing other credentials. Existing rows have an unknown creation time. New keys record creation time automatically. Authentication checks enabled, revoked_at and expires_at on each request. Disabling a key permanently revokes it. Last use is sampled after settlement at most once per minute and may lag or be missing.
+
+#### Rotate the demo bootstrap key
+
+Plan a short maintenance window. Stop all gateway replicas after upgrading them to this version. Protect the database backup and keep both credentials in a secret manager until verification. Do not change PRIMARY_KEY during this procedure. Do not use the bundled development key with a paid provider.
+
+1. Generate a fresh high-entropy gateway key, for example a random 32-byte value encoded as hex. Stage it securely. Keys must contain 20 to 513 printable ASCII characters without spaces.
+2. From an authorized admin process, call the following with a PostgreSQL driver. Supply the **new** and then the **current** key as local variables from your secret manager. Only the lowercase SHA-256 digests go to PostgreSQL. The example assumes a fresh psycopg connection named conn.
+
+```python
+import hashlib
+
+def digest(key):
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+with conn.transaction():
+    ok = conn.execute(
+        "SELECT relay_bootstrap(%s, %s)",
+        (digest(new_key), digest(current_key)),
+    ).fetchone()[0]
+    if not ok:
+        raise RuntimeError("Rotation refused")
+```
+
+3. After commit, set BOOTSTRAP_KEY to the staged new value for every gateway replica, recreate the containers and update clients. Verify the new key works and the old key returns HTTP 401. A failed transaction leaves the previous key unchanged. If startup fails after commit, check the new configuration before retrying. The old key cannot be reactivated by restarting. Never delete the volume to fix a configuration mismatch.
+
+Rotation requires an enabled bootstrap row. Rotate before disabling it. Changing the environment alone after migration causes a startup failure for an unrecognized key. Independent tenant keys are unaffected. All replicas must enforce the updated schema before using expiry or rotation. The database owner is still a privileged administrator.
 
 - The OpenAI adapter forwards a supported subset of text chat fields including tools, stop, structured response formats, max tokens and streaming. One choice, up to 128 messages, a 256 KiB request and 16,384 requested completion tokens are supported. Omitted output limits become 512. Single JSON responses and accumulated text are bounded, and oversized or malformed output is rejected. The gateway does not implement Responses, image input, audio, batch, embeddings for clients or model discovery.
 - For a native Anthropic Messages endpoint set `FALLBACK_FORMAT=anthropic`, a full Messages URL and a suitable model. The adapter translates supported system, user and assistant text, stop sequences, token limits and deltas. It rejects unsupported tool/schema settings instead of silently discarding them. The native adapter has fixture tests. No live API was called.
