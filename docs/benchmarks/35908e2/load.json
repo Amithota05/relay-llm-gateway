@@ -1,0 +1,33 @@
+{
+  "exact_ms": 2.231128,
+  "semantic_ms": 6.76063185,
+  "overhead_ms": 3.5907884000000108,
+  "server_errors": 0,
+  "unexpected_response": 0,
+  "dropped_iterations": 0,
+  "http_reqs": 3001,
+  "billed_nano": 60000000,
+  "saved_nano": 90050000,
+  "counts": {
+    "L1": 751,
+    "L2": 1050,
+    "MISS": 1200
+  },
+  "gateway_ms_including_mock_delay": {
+    "L1": {
+      "p50": 0.671007,
+      "p95": 1.195344,
+      "p99": 2.4096595
+    },
+    "L2": {
+      "p50": 4.455878,
+      "p95": 5.9358018,
+      "p99": 7.47354657
+    },
+    "MISS": {
+      "p50": 401.89466300000004,
+      "p95": 402.73911425,
+      "p99": 404.04888694
+    }
+  }
+}
