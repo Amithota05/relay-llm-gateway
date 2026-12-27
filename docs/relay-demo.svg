@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 356" width="960" height="356" role="img" aria-labelledby="title desc">
+<title id="title">Relay · Gemini cache decisions</title>
+<desc id="desc">Four requests about Redis caching. The first calls Gemini. The repeat and paraphrase use cached answers. Changing five points to ten calls Gemini again. Timings are from one client run.</desc>
+<style>
+text{font-family:Arial, sans-serif;fill:#f4f7fb}
+.mono{font-family:Consolas,'Liberation Mono',monospace;font-size:15px;letter-spacing:.5px}
+.dim{fill:#a4b5c9}
+@keyframes selected{0%,21%{opacity:1}25%,100%{opacity:0}}
+@keyframes trace{0%{stroke-dashoffset:120}20%,100%{stroke-dashoffset:0}}
+.focus{opacity:0;animation:selected 12s linear infinite}
+.route{stroke-dasharray:120;animation:trace 12s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.focus,.route{animation:none}}
+</style>
+<defs><linearGradient id="sky" x2="1" y2=".5"><stop stop-color="#14293c"/><stop offset="1" stop-color="#0c1424"/></linearGradient></defs>
+<rect width="960" height="356" rx="20" fill="url(#sky)"/>
+<g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M32 29h12l16 24h13" stroke="#77f1ce"/><path d="M32 53h12l16-24h13" stroke="#98acff"/></g>
+<text x="89" y="51" font-size="32" font-weight="bold">Relay</text>
+<text x="205" y="48" class="mono dim">/  CACHE DECISIONS</text>
+<text x="928" y="47" class="mono" text-anchor="end" style="fill:#87ecd5">GEMINI   ·   MANUAL RETEST</text>
+<path d="M30 73H930" stroke="#334559"/>
+<g class="mono"><text x="34" y="103" class="dim">REDIS CACHING PROMPT</text><text x="466" y="103" class="dim">ROUTE</text><text x="683" y="103" class="dim">ANSWER</text><text x="925" y="103" class="dim" text-anchor="end">CLIENT TIME</text></g>
+<g transform="translate(0 118)">
+<g class="focus" style="animation-delay:0s"><rect x="18" y="0" width="924" height="50" rx="9" fill="#ffd18d" fill-opacity=".09"/><rect x="18" width="4" height="50" rx="2" fill="#ffd18d"/>
+<path class="route" style="animation-delay:0s" d="M375 25H448" fill="none" stroke="#ffd18d" stroke-width="2"/></g>
+<text x="34" y="31" class="mono dim">01</text>
+<text x="72" y="32" font-size="19">Explain in five points</text>
+<path d="M375 25H448m-6-5 6 5-6 5" stroke="#72869a" fill="none"/>
+<rect x="465" y="9" width="66" height="32" rx="7" fill="#ffd18d" fill-opacity=".13"/>
+<text x="498" y="31" text-anchor="middle" class="mono" font-weight="bold" style="fill:#ffd18d">MISS</text>
+<text x="544" y="32" font-size="18">Gemini</text>
+<text x="683" y="32" font-size="18">5 points</text>
+<text class="mono" x="925" y="31" text-anchor="end" style="font-size:18px">1,938 ms</text></g>
+<g transform="translate(0 174)">
+<g class="focus" style="animation-delay:3s"><rect x="18" y="0" width="924" height="50" rx="9" fill="#7deac9" fill-opacity=".09"/><rect x="18" width="4" height="50" rx="2" fill="#7deac9"/>
+<path class="route" style="animation-delay:3s" d="M375 25H448" fill="none" stroke="#7deac9" stroke-width="2"/></g>
+<text x="34" y="31" class="mono dim">02</text>
+<text x="72" y="32" font-size="19">Repeat the same prompt</text>
+<path d="M375 25H448m-6-5 6 5-6 5" stroke="#72869a" fill="none"/>
+<rect x="465" y="9" width="66" height="32" rx="7" fill="#7deac9" fill-opacity=".13"/>
+<text x="498" y="31" text-anchor="middle" class="mono" font-weight="bold" style="fill:#7deac9">L1</text>
+<text x="544" y="32" font-size="18">Exact</text>
+<text x="683" y="32" font-size="18">5 points</text>
+<text class="mono" x="925" y="31" text-anchor="end" style="font-size:18px">84 ms</text></g>
+<g transform="translate(0 230)">
+<g class="focus" style="animation-delay:6s"><rect x="18" y="0" width="924" height="50" rx="9" fill="#b1baff" fill-opacity=".09"/><rect x="18" width="4" height="50" rx="2" fill="#b1baff"/>
+<path class="route" style="animation-delay:6s" d="M375 25H448" fill="none" stroke="#b1baff" stroke-width="2"/></g>
+<text x="34" y="31" class="mono dim">03</text>
+<text x="72" y="32" font-size="19">Rephrase the five-point request</text>
+<path d="M375 25H448m-6-5 6 5-6 5" stroke="#72869a" fill="none"/>
+<rect x="465" y="9" width="66" height="32" rx="7" fill="#b1baff" fill-opacity=".13"/>
+<text x="498" y="31" text-anchor="middle" class="mono" font-weight="bold" style="fill:#b1baff">L2</text>
+<text x="544" y="32" font-size="18">Semantic</text>
+<text x="683" y="32" font-size="18">5 points</text>
+<text class="mono" x="925" y="31" text-anchor="end" style="font-size:18px">151 ms</text></g>
+<g transform="translate(0 286)">
+<g class="focus" style="animation-delay:9s"><rect x="18" y="0" width="924" height="50" rx="9" fill="#ffd18d" fill-opacity=".09"/><rect x="18" width="4" height="50" rx="2" fill="#ffd18d"/>
+<path class="route" style="animation-delay:9s" d="M375 25H448" fill="none" stroke="#ffd18d" stroke-width="2"/></g>
+<text x="34" y="31" class="mono dim">04</text>
+<text x="72" y="32" font-size="19">Change five points to ten</text>
+<path d="M375 25H448m-6-5 6 5-6 5" stroke="#72869a" fill="none"/>
+<rect x="465" y="9" width="66" height="32" rx="7" fill="#ffd18d" fill-opacity=".13"/>
+<text x="498" y="31" text-anchor="middle" class="mono" font-weight="bold" style="fill:#ffd18d">MISS</text>
+<text x="544" y="32" font-size="18">Gemini</text>
+<text x="683" y="32" font-size="18">10 points</text>
+<text class="mono" x="925" y="31" text-anchor="end" style="font-size:18px">1,176 ms</text></g>
+</svg>
