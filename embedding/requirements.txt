@@ -3,4 +3,4 @@ onnxruntime==1.23.2
 tokenizers==0.22.1
 fastapi==0.168.4
 starlette==1.11.2
-uvicorn==0.38.0
+uvicorn==0.58.0
